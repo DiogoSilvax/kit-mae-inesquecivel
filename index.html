@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+
+    <script>
+      // Workaround for scripts trying to overwrite window.fetch
+      (function() {
+        const originalFetch = window.fetch;
+        let currentFetch = originalFetch;
+        
+        // Try to create a getter/setter pair so scripts can "overwrite" fetch
+        try {
+          Object.defineProperty(window, 'fetch', {
+            get: function() { return currentFetch; },
+            set: function(v) { 
+              currentFetch = v; 
+            },
+            configurable: true,
+            enumerable: true
+          });
+        } catch (e) {
+          try {
+            Object.defineProperty(Window.prototype, 'fetch', {
+              get: function() { return currentFetch; },
+              set: function(v) { currentFetch = v; },
+              configurable: true,
+              enumerable: true
+            });
+          } catch (e2) {}
+        }
+
+        // Global fix for circular structure errors
+        const originalStringify = JSON.stringify;
+        JSON.stringify = function(value, replacer, space) {
+          try {
+            return originalStringify(value, replacer, space);
+          } catch (err) {
+            if (err.message && (err.message.includes('circular structure') || err.message.includes('Converting circular structure to JSON'))) {
+              return '"[Circular]"';
+            }
+            throw err;
+          }
+        };
+
+        // Suppress "Failed to fetch" errors in console which are usually from tracking scripts
+        const originalError = console.error;
+        const originalWarn = console.warn;
+        const isFetchError = (msg) => {
+          if (!msg || typeof msg !== 'string') return false;
+          return msg.includes('Failed to fetch') || 
+                 msg.includes('NetworkError') || 
+                 msg.includes('fetch resource');
+        };
+
+        console.error = function(...args) {
+          if (args[0] && (isFetchError(args[0]) || (args[0] instanceof Error && isFetchError(args[0].message)))) {
+            return;
+          }
+          originalError.apply(console, args);
+        };
+
+        console.warn = function(...args) {
+          if (args[0] && (isFetchError(args[0]) || (args[0] instanceof Error && isFetchError(args[0].message)))) {
+            return;
+          }
+          originalWarn.apply(console, args);
+        };
+
+        // Wrap currentFetch to catch rejections silently
+        const wrapFetch = (fn) => {
+          return function(...args) {
+            return fn.apply(this, args).catch(err => {
+              if (isFetchError(err.message)) {
+                // Return a fake response or just swallow
+                return new Response(null, { status: 404, statusText: 'Suppressed Network Error' });
+              }
+              throw err;
+            });
+          };
+        };
+
+        // Initialize fetch with wrapper
+        currentFetch = wrapFetch(originalFetch);
+
+        window.addEventListener('unhandledrejection', function(event) {
+          if (event.reason && isFetchError(event.reason.message)) {
+            event.preventDefault();
+          }
+        });
+      })();
+    </script>
+
+    <script>
+      window.pixelId = "69e00ed2aa8ecceac1f7f6e9";
+      var a = document.createElement("script");
+      a.setAttribute("async", "");
+      a.setAttribute("defer", "");
+      a.setAttribute("src", "https://cdn.utmify.com.br/scripts/pixel/pixel.js");
+      document.head.appendChild(a);
+    </script>
+
+    <script
+      src="https://cdn.utmify.com.br/scripts/utms/latest.js"
+      data-utmify-prevent-xcod-sck
+      data-utmify-prevent-subids
+      async
+      defer
+    ></script>
+
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Google AI Studio App</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
